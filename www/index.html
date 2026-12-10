@@ -2042,7 +2042,8 @@ async function scanDevice(silent) {
   scanning = true;
   try {
     if (!silent) toast('در حال پیدا کردن موسیقی‌های گوشی…', 60000);
-    const { items } = await PM.scan();
+    const result = await PM.scan();
+    const items = Array.isArray(result?.items) ? result.items : [];
     lastScan = Date.now();
     const hidden = new Set(store('hidden') || []), have = new Set(tracks.filter((t) => t.path).map((t) => t.path)), seen = new Set();
     const bad = (s) => !s || s === '<unknown>';
@@ -2150,7 +2151,13 @@ ACTIONS.rescan = () => scanDevice(false);
   } else { base = sorted(tracks).map((t) => t.id); makeQueue(base[0]); start(false); }
   if (!notes.length) log(NATIVE ? 'خوش آمدید. موسیقی‌های گوشی به‌صورت خودکار پیدا می‌شوند' : 'خوش آمدید. موسیقی خود را از صفحه خانه اضافه کنید');
   show(view);
-  if (NATIVE) scanDevice(false);
+  if (NATIVE) {
+  scanDevice(false);
+
+  setTimeout(() => {
+    if (!scanning) scanDevice(true);
+  }, 1500);
+}
 })();
 
 })();
