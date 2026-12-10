@@ -1,0 +1,47 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+      KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm install
+      - name: Bundle font offline
+        run: |
+          cp node_modules/vazirmatn/Vazirmatn-Variable-font-face.css www/vazirmatn.css || true
+          mkdir -p www/fonts && cp -r node_modules/vazirmatn/fonts/webfonts www/fonts/ || true
+          sed -i 's#https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-Variable-font-face.css#vazirmatn.css#' www/index.html
+      - run: npx cap add android
+      - run: python3 scripts/patch_android.py
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug assembleRelease
+      - name: Sign release APK
+        if: env.KS_B64 != ''
+        run: |
+          echo "$KS_B64" | base64 -d > pulse.p12
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          $BT/apksigner sign --ks pulse.p12 --ks-type pkcs12 --ks-key-alias pulse --ks-pass env:KS_PASS --out Pulse-release.apk aligned.apk
+          $BT/apksigner verify --print-certs Pulse-release.apk
+      - name: Warn if not signed
+        if: env.KS_B64 == ''
+        run: echo "::warning::KEYSTORE_BASE64 secret is not set; only the debug APK is produced."
+      - uses: actions/upload-artifact@v4
+        if: env.KS_B64 != ''
+        with:
+          name: Pulse-release-signed
+          path: Pulse-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pulse-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
