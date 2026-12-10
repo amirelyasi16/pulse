@@ -2117,6 +2117,12 @@ if (PM) {
 ACTIONS.rescan = () => scanDevice(false);
 
 /* ---------- boot ---------- */
+/* Register touch/click handlers BEFORE startup work.
+   If Android WebView or the audio engine delays/throws during boot,
+   the UI buttons must still remain responsive. */
+events();
+stageGestures();
+
 (async function boot() {
   Audio_.init({
     timeupdate: onTime,
@@ -2131,8 +2137,6 @@ ACTIONS.rescan = () => scanDevice(false);
     },
     error: () => { if (loaded) { setPlaying(false); toast('پخش این فایل ممکن نشد'); } },
   });
-  events();
-  stageGestures();
   apply();
   buildModel();
   show('player');
